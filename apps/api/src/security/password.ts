@@ -6,12 +6,12 @@ const encoder = new TextEncoder();
 
 const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 
-const fromBase64 = (text: string): Uint8Array =>
+const fromBase64 = (text: string): Uint8Array<ArrayBuffer> =>
   Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
 async function derive(
   password: string,
-  salt: Uint8Array,
+  salt: Uint8Array<ArrayBuffer>,
   iterations: number
 ): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey(
@@ -45,8 +45,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const iterations = Number(iterationsText);
   if (!Number.isInteger(iterations) || iterations <= 0) return false;
 
-  let salt: Uint8Array;
-  let expected: Uint8Array;
+  let salt: Uint8Array<ArrayBuffer>;
+  let expected: Uint8Array<ArrayBuffer>;
   try {
     salt = fromBase64(saltText);
     expected = fromBase64(hashText);
