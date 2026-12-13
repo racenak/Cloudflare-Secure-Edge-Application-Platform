@@ -1,0 +1,23 @@
+scan:
+  scanners:
+    - vuln
+    - misconfig
+    - secret
+  skip-dirs:
+    - .git
+    - .terraform
+    - .wrangler
+    - node_modules
+  skip-files:
+    - .env
+    - .env.*
+    - .dev.vars
+    - .dev.vars.*
+    - "*.tfstate*"
+    - "*tfplan*"
+
+severity:
+  - HIGH
+  - CRITICAL
+
+exit-code: 1

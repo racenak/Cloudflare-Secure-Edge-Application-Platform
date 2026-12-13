@@ -9,15 +9,17 @@
 
 ## 1. Current status
 
-- Phases 1–2 of `docs/roadmap.md` are complete.
+- Phases 1–3 of `docs/roadmap.md` are complete.
 - The only working application is `apps/api`: TypeScript + Hono on Cloudflare
   Workers, backed by D1.
 - Terraform provisioned the dev/staging/production D1 databases; `0001_init.sql`
   is applied to all three. Terraform state is local and gitignored.
-  `.github/workflows/`, `monitoring/`, and `security/` still contain only
-  `.gitkeep` placeholders. There is no CI, scanner config, or monitoring
-  pipeline yet.
-- `make test`: 13 test files, 45 tests, all passing.
+  `.github/workflows/devsecops.yml` runs tests, scanners, and Terraform
+  validation on PRs and every branch push. `monitoring/` remains a placeholder;
+  deployment workflows are not written yet.
+- `security/` has Gitleaks, Semgrep, Trivy, and Checkov configs wired into
+  `make scan`.
+- `make test`: 15 test files, 53 tests, all passing (includes the Phase 1–3 E2E test).
 - `make typecheck`: passes; it regenerates `apps/api/worker-configuration.d.ts`.
   Wrangler currently prints a non-blocking "install @types/node" warning.
 
@@ -28,9 +30,10 @@ Run from the repository root:
 ```bash
 make install      # pnpm --dir apps/api install
 make dev          # wrangler dev from apps/api
-make test         # vitest run
+make test         # vitest run (includes Phase 1-3 E2E)
+make e2e          # vitest run tests/e2e.test.ts
 make typecheck    # wrangler types && tsc --noEmit
-make scan         # gitleaks, semgrep, trivy, checkov (not configured yet)
+make scan         # Gitleaks, Semgrep, Trivy, Checkov using security/ configs
 ```
 
 There is no root `package.json`. Dependencies, the lockfile, and the pnpm
@@ -43,9 +46,12 @@ pnpm --dir apps/api exec vitest run tests/auth.test.ts
 pnpm --dir apps/api exec vitest run tests/auth.test.ts -t "rejects missing"
 ```
 
-There is no lint or format script. `make scan` only wraps globally installed
-scanners; the scanner policy files do not exist yet, so it is not a working
-security gate.
+There is no lint or format script. `make scan` uses the configs in `security/`;
+the scanner binaries must be installed separately. Checkov has no Cloudflare D1
+policies, so it currently reports zero resources; Trivy covers Terraform
+misconfiguration scanning.
+
+AS-01–AS-10 evidence is mapped in `security/test-cases/phase-3.md`.
 
 Terraform (D1 only; credentials in root `.env` are not auto-loaded):
 
@@ -250,6 +256,8 @@ Test map:
 | `tests/rate-limit.test.ts` | window, email/IP blocking, clearing |
 | `tests/schema.test.ts` | tables, role constraint, case-insensitive email uniqueness |
 | `tests/validation.test.ts` | login/record parsing and 32 KiB cap |
+| `tests/security.test.ts` | AS-01–AS-05, AS-09, AS-10 regressions |
+| `tests/e2e.test.ts` | full Phase 1–3 flow: health, auth, records, audit, limits |
 
 ## 8. Extension recipes
 
@@ -297,16 +305,17 @@ Test map:
 
 ## 9. Current gaps and likely next work
 
-Roadmap order: Phase 3 security tests/configs, Phase 4 Terraform (D1 baseline
-complete), Phase 5 CI/CD, Phase 6 observability.
+Roadmap order: Phase 4 Terraform (D1 baseline complete), Phase 5 CI/CD, Phase 6
+observability.
 
 Missing now:
 
-- Scanner policy/config files for Gitleaks, Semgrep, Trivy, Checkov, and ZAP.
+- ZAP baseline config and CI execution; Checkov has no Cloudflare D1 policies.
 - Terraform covers D1 only. DNS/WAF/Worker resources and a remote state
   backend are still missing. The three D1 IDs are populated in
   `apps/api/wrangler.jsonc`.
-- GitHub Actions workflows, environments, and deployment approvals.
+- Deployment workflows, environments, and approval gates. PR/push CI exists
+  in `.github/workflows/devsecops.yml`.
 - Monitoring event schema, detection rules, and dashboard.
 - User registration, record list/update/delete, token revocation/logout, and
   audit pagination/retention.
@@ -321,6 +330,7 @@ deploys the Worker; Terraform must not manage the same Worker resources.
 
 - `AGENTS.md` — compact agent instructions, auto-loaded by OpenCode.
 - This file — current code-level map and extension guidance.
+- `security/test-cases/phase-3.md` — AS-ID evidence and scanner notes.
 - `docs/deployment.md` — local setup, secrets, D1, deploy.
 - `infrastructure/terraform/README.md` — D1 Terraform scope and commands.
 - `docs/architecture.md` — target design, not implemented state.

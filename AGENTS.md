@@ -2,7 +2,7 @@
 
 ## Project shape
 
-Free-tier-first Cloudflare DevSecOps portfolio. The only working application is `apps/api`: a TypeScript/Hono Worker backed by D1. Terraform provisioned the three D1 databases for dev/staging/production and `0001_init.sql` is applied to all three; state is local and gitignored. `.github/workflows/`, `monitoring/`, and `security/` still contain only `.gitkeep` placeholders — do not assume CI, monitoring, or scanner configs exist. See `docs/roadmap.md` (Phases 1–2 complete).
+Free-tier-first Cloudflare DevSecOps portfolio. The only working application is `apps/api`: a TypeScript/Hono Worker backed by D1. Terraform provisioned the three D1 databases for dev/staging/production and `0001_init.sql` is applied to all three; state is local and gitignored. `security/` has Phase 3 scanner configs and `.github/workflows/devsecops.yml` runs tests, scanners, and Terraform validation. `monitoring/` is still a placeholder; deploy workflows are not written yet. See `docs/roadmap.md` (Phases 1–3 complete).
 
 ## Commands
 
@@ -11,9 +11,10 @@ Run from the repository root:
 ```bash
 make install      # pnpm --dir apps/api install
 make dev          # wrangler dev (from apps/api)
-make test         # vitest run
+make test         # vitest run (includes Phase 1-3 E2E)
+make e2e          # vitest run tests/e2e.test.ts
 make typecheck    # wrangler types && tsc --noEmit; no lint/format script
-make scan         # gitleaks, semgrep, trivy, checkov (must be installed globally)
+make scan         # configured Gitleaks, Semgrep, Trivy, Checkov (binaries installed globally)
 ```
 
 Single test file:
@@ -68,6 +69,8 @@ There is no root `package.json`; dependencies, lockfile, and the pnpm workspace 
 ## References
 
 - `docs/codebase.md` — current code-level map, API contract, tests, and extension recipes.
+- `security/test-cases/phase-3.md` — AS-01–AS-10 evidence map and scanner notes.
+- `.github/workflows/devsecops.yml` — PR/push CI: tests, scanners, Terraform validate.
 - `docs/deployment.md` — setup, local run, secrets, deploy, troubleshooting.
 - `docs/architecture.md` — target design, not current implemented state; `docs/threat-model.md` — STRIDE/AS-* mappings.
 - `docs/superpowers/plans/` — historical implementation plans; verify details against current code/config before following.

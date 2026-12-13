@@ -1,0 +1,28 @@
+rules:
+  - id: sql-string-concatenation
+    languages: [typescript]
+    message: Build SQL with bound parameters, not string concatenation.
+    severity: ERROR
+    patterns:
+      - pattern: $DB.prepare($SQL + $X)
+
+  - id: sql-template-interpolation
+    languages: [typescript]
+    message: Build SQL with bound parameters, not template interpolation.
+    severity: ERROR
+    pattern-regex: '\.(prepare|exec)\(\s*`[^`]*\$\{'
+
+  - id: dynamic-code-execution
+    languages: [typescript]
+    message: Do not execute dynamically constructed code.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: new Function(...)
+
+  - id: html-response
+    languages: [typescript]
+    message: This API returns JSON; HTML responses can turn stored input into XSS.
+    severity: ERROR
+    pattern: $C.html(...)
