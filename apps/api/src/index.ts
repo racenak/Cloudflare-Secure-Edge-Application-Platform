@@ -1,13 +1,9 @@
-import { Hono } from "hono";
+import { createApp } from "./app";
 
-export const app = new Hono<{ Bindings: Env }>();
-
-app.get("/health", (c) => {
-  return c.json({ status: "ok" });
-});
+export const app = createApp();
 
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> | Response {
+  fetch(request: Request, env: Env & { JWT_SECRET: string }, ctx: ExecutionContext): Promise<Response> | Response {
     return app.fetch(request, env, ctx);
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<Env & { JWT_SECRET: string }>;
