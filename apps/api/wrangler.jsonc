@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "devsecops-api-dev",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-13",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "devsecops-db-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+  "env": {
+    "staging": {
+      "name": "devsecops-api-staging",
+      "observability": {
+        "enabled": true,
+        "logs": { "enabled": true, "head_sampling_rate": 1 },
+        "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "devsecops-db-staging",
+          "database_id": "00000000-0000-0000-0000-000000000001"
+        }
+      ]
+    },
+    "production": {
+      "name": "devsecops-api-production",
+      "observability": {
+        "enabled": true,
+        "logs": { "enabled": true, "head_sampling_rate": 1 },
+        "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "devsecops-db-production",
+          "database_id": "00000000-0000-0000-0000-000000000002"
+        }
+      ]
+    }
+  }
+}
