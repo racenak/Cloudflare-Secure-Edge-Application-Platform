@@ -54,16 +54,10 @@ npx wrangler d1 create devsecops-db-dev
 
 Copy the returned database ID into the development Worker configuration. Do not copy an example ID from documentation.
 
-Create and apply migrations:
+`migrations/0001_init.sql` is checked in. Apply it:
 
 ```bash
-npx wrangler d1 migrations create DB init
 npx wrangler d1 migrations apply DB --local
-```
-
-After reviewing the migration, apply it remotely:
-
-```bash
 npx wrangler d1 migrations apply DB --remote
 ```
 
@@ -116,9 +110,27 @@ For local development, use `.dev.vars` with fake/local-only values and ensure th
 
 ## 8. Run locally
 
+Apply migrations first, then set up local credentials. `.dev.vars` is never committed:
+
+```bash
+# .dev.vars (never commit): JWT_SECRET=local-dev-only-not-a-real-secret
+node scripts/hash-password.mjs 'LocalDevPassw0rd!'
+npx wrangler d1 execute DB --local --command "INSERT INTO users (id, email, password_hash, role, created_at) VALUES ('11111111-1111-1111-1111-111111111111','admin@example.invalid','<paste-hash>','admin',0)"
+```
+
+Then start the server:
+
 ```bash
 pnpm test
 npx wrangler dev
+```
+
+Smoke test:
+
+```bash
+curl -i -X POST http://localhost:8787/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.invalid","password":"LocalDevPassw0rd!"}'
 ```
 
 In another terminal:
@@ -246,3 +258,4 @@ Before production:
 | GitHub deployment fails | Environment secrets and workflow permissions |
 | Terraform wants to replace a resource | Review state, provider version, resource ownership |
 | DAST cannot reach staging | URL, access policy, TLS, and staging availability |
+| Login returns 429 immediately | `login_attempts` has 5+ recent failures for the email or IP; wait 15 minutes or clear the table locally |
