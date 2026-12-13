@@ -158,10 +158,15 @@ The exact environment names and bindings must match the repository's Wrangler co
 
 ## 10. Configure Terraform
 
-Set a scoped Cloudflare API token in the environment:
+The Terraform baseline owns the three D1 databases only. It does not create or
+deploy the Worker. These databases and `0001_init.sql` are already provisioned
+in this workspace; the commands below are for recreating or extending them.
+Set a scoped token with account `D1: Edit` and the account ID:
 
 ```bash
 export CLOUDFLARE_API_TOKEN="YOUR_SCOPED_TOKEN"
+export CLOUDFLARE_ACCOUNT_ID="YOUR_ACCOUNT_ID"
+export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
 ```
 
 Initialize and validate:
@@ -174,16 +179,38 @@ terraform validate
 terraform plan
 ```
 
-Review the plan before applying:
+Review the plan before applying. It should show three D1 databases and no
+Worker resources:
 
 ```bash
 terraform apply
+terraform output -json d1_databases
 ```
 
-Never commit `.terraform/`, state files, plan files containing sensitive values, or credentials.
+Later plans may show in-place updates for `file_size`, `num_tables`, and
+`version`. Those are provider-computed D1 metadata, not schema drift; applying
+them only refreshes state. There should never be Worker resources in the plan.
+
+Copy each database ID into the matching `database_id` in
+`apps/api/wrangler.jsonc`, then apply migrations with Wrangler:
+
+```bash
+pnpm --dir apps/api exec wrangler d1 migrations apply DB --remote
+pnpm --dir apps/api exec wrangler d1 migrations apply DB --remote --env staging
+pnpm --dir apps/api exec wrangler d1 migrations apply DB --remote --env production
+```
+
+If a D1 database already exists, import it before planning:
+
+```bash
+terraform import 'cloudflare_d1_database.this["dev"]' "$CLOUDFLARE_ACCOUNT_ID/<database-id>"
+```
+
+State is local for now. Never commit `.terraform/`, state files, plan files
+containing sensitive values, or credentials.
 
 Important ownership rule:
-- Terraform manages resources declared in Terraform.
+- Terraform manages the D1 databases declared in Terraform.
 - Wrangler builds and deploys the Worker in the initial implementation.
 - Do not manage the same resource with both tools.
 

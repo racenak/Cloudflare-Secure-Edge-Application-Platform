@@ -12,9 +12,11 @@
 - Phases 1–2 of `docs/roadmap.md` are complete.
 - The only working application is `apps/api`: TypeScript + Hono on Cloudflare
   Workers, backed by D1.
-- `infrastructure/terraform/`, `.github/workflows/`, `monitoring/`, and
-  `security/` contain only `.gitkeep` placeholders. There is no CI, Terraform
-  code, scanner config, or monitoring pipeline yet.
+- Terraform provisioned the dev/staging/production D1 databases; `0001_init.sql`
+  is applied to all three. Terraform state is local and gitignored.
+  `.github/workflows/`, `monitoring/`, and `security/` still contain only
+  `.gitkeep` placeholders. There is no CI, scanner config, or monitoring
+  pipeline yet.
 - `make test`: 13 test files, 45 tests, all passing.
 - `make typecheck`: passes; it regenerates `apps/api/worker-configuration.d.ts`.
   Wrangler currently prints a non-blocking "install @types/node" warning.
@@ -42,8 +44,18 @@ pnpm --dir apps/api exec vitest run tests/auth.test.ts -t "rejects missing"
 ```
 
 There is no lint or format script. `make scan` only wraps globally installed
-scanners; the scanner policy files and Terraform targets do not exist yet, so
-it is not a working security gate.
+scanners; the scanner policy files do not exist yet, so it is not a working
+security gate.
+
+Terraform (D1 only; credentials in root `.env` are not auto-loaded):
+
+```bash
+export CLOUDFLARE_API_TOKEN=...
+export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
+terraform -chdir=infrastructure/terraform init
+terraform -chdir=infrastructure/terraform validate
+terraform -chdir=infrastructure/terraform plan
+```
 
 Local development requires `apps/api/.dev.vars` with `JWT_SECRET` plus applied
 migrations. Full instructions are in `docs/deployment.md` §8.
@@ -285,14 +297,15 @@ Test map:
 
 ## 9. Current gaps and likely next work
 
-Roadmap order: Phase 3 security tests/configs, Phase 4 Terraform, Phase 5
-CI/CD, Phase 6 observability.
+Roadmap order: Phase 3 security tests/configs, Phase 4 Terraform (D1 baseline
+complete), Phase 5 CI/CD, Phase 6 observability.
 
 Missing now:
 
 - Scanner policy/config files for Gitleaks, Semgrep, Trivy, Checkov, and ZAP.
-- Terraform modules, environments, state strategy, and real Cloudflare
-  resources. D1 IDs in `wrangler.jsonc` are placeholders.
+- Terraform covers D1 only. DNS/WAF/Worker resources and a remote state
+  backend are still missing. The three D1 IDs are populated in
+  `apps/api/wrangler.jsonc`.
 - GitHub Actions workflows, environments, and deployment approvals.
 - Monitoring event schema, detection rules, and dashboard.
 - User registration, record list/update/delete, token revocation/logout, and
@@ -309,6 +322,7 @@ deploys the Worker; Terraform must not manage the same Worker resources.
 - `AGENTS.md` — compact agent instructions, auto-loaded by OpenCode.
 - This file — current code-level map and extension guidance.
 - `docs/deployment.md` — local setup, secrets, D1, deploy.
+- `infrastructure/terraform/README.md` — D1 Terraform scope and commands.
 - `docs/architecture.md` — target design, not implemented state.
 - `docs/threat-model.md` and `docs/attack-scenarios.md` — threat/control
   mappings (`T-*`, `AS-*`).

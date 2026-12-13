@@ -15,8 +15,9 @@
 - Negative security tests mapped to `AS-01`–`AS-05`, `AS-09`, and `AS-10`.
 - Rule and configuration files in `security/` for Gitleaks (`AS-06`), Semgrep, Trivy (`AS-07`), and Checkov (`AS-08`).
 
-## Phase 4 — Terraform Infrastructure (`infrastructure/terraform`)
-- Define `versions.tf`, `providers.tf`, and modules (`storage`, optional `dns` and `security`) for `staging` and `production`.
+## Phase 4 — Terraform Infrastructure (`infrastructure/terraform`) (In progress — D1 baseline complete)
+- Provision dev/staging/production D1 databases with Terraform; apply `0001_init.sql` with Wrangler. (Complete)
+- Define remaining modules (`dns`, optional `security`) and a remote state backend.
 - Keep Worker deployment in Wrangler (`docs/deployment.md` §10).
 
 ## Phase 5 — CI/CD & Promotion Gates (`.github/`)

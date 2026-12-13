@@ -2,7 +2,7 @@
 
 ## Project shape
 
-Free-tier-first Cloudflare DevSecOps portfolio. The only working application is `apps/api`: a TypeScript/Hono Worker backed by D1. `infrastructure/terraform/`, `.github/workflows/`, `monitoring/`, and `security/` currently contain only `.gitkeep` placeholders — do not assume CI, Terraform, or scanner configs exist. See `docs/roadmap.md` (Phases 1–2 complete).
+Free-tier-first Cloudflare DevSecOps portfolio. The only working application is `apps/api`: a TypeScript/Hono Worker backed by D1. Terraform provisioned the three D1 databases for dev/staging/production and `0001_init.sql` is applied to all three; state is local and gitignored. `.github/workflows/`, `monitoring/`, and `security/` still contain only `.gitkeep` placeholders — do not assume CI, monitoring, or scanner configs exist. See `docs/roadmap.md` (Phases 1–2 complete).
 
 ## Commands
 
@@ -20,6 +20,16 @@ Single test file:
 
 ```bash
 pnpm --dir apps/api exec vitest run tests/auth.test.ts
+```
+
+Terraform (D1 only; Worker stays with Wrangler):
+
+```bash
+export CLOUDFLARE_API_TOKEN=...
+export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
+terraform -chdir=infrastructure/terraform init
+terraform -chdir=infrastructure/terraform validate
+terraform -chdir=infrastructure/terraform plan
 ```
 
 There is no root `package.json`; dependencies, lockfile, and the pnpm workspace live in `apps/api`. Use pnpm (pinned `pnpm@12.3.4`), not npm.
@@ -50,7 +60,8 @@ There is no root `package.json`; dependencies, lockfile, and the pnpm workspace 
   `pnpm --dir apps/api exec wrangler d1 migrations apply DB --local`.
 - Seed users with `node scripts/hash-password.mjs '<password>'` and `wrangler d1 execute`; full steps are in `docs/deployment.md` §8.
 - Login is throttled to 5 failures per 15 minutes per email or IP. A local 429 means `login_attempts` has recent failures; wait or clear the table locally.
-- Deploy with `pnpm --dir apps/api run deploy:staging` or `deploy:production`. The D1 IDs in `wrangler.jsonc` are placeholders; replace them with real IDs per environment.
+- Deploy with `pnpm --dir apps/api run deploy:staging` or `deploy:production`. The D1 databases are Terraform-managed and their real IDs are in `wrangler.jsonc`; apply schema changes with Wrangler migrations.
+- Cloudflare credentials live in the root `.env` (gitignored). Terraform and Wrangler do not load it automatically; export only `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `TF_VAR_cloudflare_account_id` when needed.
 - Worker build/deploy stays in Wrangler; Terraform must not manage the same Worker resources (see `docs/deployment.md` §10).
 - `make typecheck` regenerates the checked-in `apps/api/worker-configuration.d.ts`. Do not hand-edit it; rerun typecheck after changing `wrangler.jsonc` bindings.
 

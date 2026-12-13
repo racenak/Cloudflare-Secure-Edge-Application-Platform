@@ -19,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "devsecops-db-dev",
-      "database_id": "00000000-0000-0000-0000-000000000000"
+      "database_id": "10f5e077-8102-48e6-96cd-c31ae9a7d9c4"
     }
   ],
   "env": {
@@ -29,7 +29,7 @@
         {
           "binding": "DB",
           "database_name": "devsecops-db-staging",
-          "database_id": "00000000-0000-0000-0000-000000000001"
+          "database_id": "8bcea54c-92f2-4760-89d8-270dd089cd17"
         }
       ]
     },
@@ -39,7 +39,7 @@
         {
           "binding": "DB",
           "database_name": "devsecops-db-production",
-          "database_id": "00000000-0000-0000-0000-000000000002"
+          "database_id": "1c69cdc0-26ee-448d-9a14-7cec8cee6797"
         }
       ]
     }
