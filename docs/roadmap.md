@@ -5,7 +5,7 @@
 - Initialize `apps/api` (`package.json`, `tsconfig.json`, `wrangler.jsonc`, `src/index.ts`, `tests/health.test.ts`).
 - Add root `Makefile` for common local commands.
 
-## Phase 2 — Secure Worker API & D1 Database (`apps/api`)
+## Phase 2 — Secure Worker API & D1 Database (`apps/api`) (Complete)
 - **D1 Migrations (`migrations/`):** Create `users`, `records` (user-owned resource), `audit_events`, and `login_attempts` tables.
 - **Security Core (`src/security/`):** Web Crypto password hashing, JWT validation (`iss`, `aud`, `exp`), and structured JSON logging with credential redaction (`T-07`).
 - **Middleware (`src/middleware/`):** Security headers (`AS-09`), request size limits (`AS-10`), schema validation, JWT authentication, deny-by-default RBAC (`AS-01`), and login rate limiting (`AS-05`).
