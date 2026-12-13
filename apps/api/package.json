@@ -10,7 +10,8 @@
     "deploy:production": "wrangler deploy --env production",
     "cf-typegen": "wrangler types",
     "typecheck": "wrangler types && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "vitest run tests/e2e.test.ts"
   },
   "dependencies": {
     "hono": "^4.7.4"

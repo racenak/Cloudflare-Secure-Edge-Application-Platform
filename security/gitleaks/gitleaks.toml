@@ -1,0 +1,16 @@
+[extend]
+useDefault = true
+
+# Local-only files are gitignored and may contain developer credentials.
+# History scanning (`gitleaks git`) still catches any secret that was committed.
+[[allowlists]]
+description = "Gitignored local state and dependencies"
+paths = [
+  '''(^|/)\.env(\..*)?$''',
+  '''(^|/)\.dev\.vars(\..*)?$''',
+  '''(^|/)\.terraform/''',
+  '''(^|/)\.wrangler/''',
+  '''(^|/)node_modules/''',
+  '''(^|/).*\.tfstate(\..*)?$''',
+  '''(^|/).*tfplan.*$''',
+]

@@ -1,5 +1,22 @@
 packages:
   - "."
+blockExoticSubdeps: true
+minimumReleaseAge: 10080
+# Current lockfile predates the seven-day quarantine; refresh these after the
+# next dependency update instead of carrying the exemptions forever.
+minimumReleaseAgeExclude:
+  - "@cloudflare/*"
+  - "@rollup/*"
+  - "@types/node"
+  - "form-data"
+  - "hono"
+  - "miniflare"
+  - "postcss"
+  - "rollup"
+  - "tinyexec"
+  - "workerd"
+  - "wrangler"
+trustPolicy: no-downgrade
 allowBuilds:
   esbuild: true
   sharp: false
