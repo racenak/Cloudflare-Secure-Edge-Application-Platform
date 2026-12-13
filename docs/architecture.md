@@ -1,7 +1,9 @@
 # Cloudflare DevSecOps Platform — Architecture
 
-> Status: Design baseline  
-> Target: Cloudflare Free-tier-first portfolio project  
+> Status: Target design, not current implemented state. See
+> [codebase.md](codebase.md) for what exists now.
+>
+> Target: Cloudflare Free-tier-first portfolio project
 > Runtime: Cloudflare Workers + TypeScript + Hono
 
 ## 1. Purpose

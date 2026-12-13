@@ -1,0 +1,62 @@
+# AGENTS.md
+
+## Project shape
+
+Free-tier-first Cloudflare DevSecOps portfolio. The only working application is `apps/api`: a TypeScript/Hono Worker backed by D1. `infrastructure/terraform/`, `.github/workflows/`, `monitoring/`, and `security/` currently contain only `.gitkeep` placeholders — do not assume CI, Terraform, or scanner configs exist. See `docs/roadmap.md` (Phases 1–2 complete).
+
+## Commands
+
+Run from the repository root:
+
+```bash
+make install      # pnpm --dir apps/api install
+make dev          # wrangler dev (from apps/api)
+make test         # vitest run
+make typecheck    # wrangler types && tsc --noEmit; no lint/format script
+make scan         # gitleaks, semgrep, trivy, checkov (must be installed globally)
+```
+
+Single test file:
+
+```bash
+pnpm --dir apps/api exec vitest run tests/auth.test.ts
+```
+
+There is no root `package.json`; dependencies, lockfile, and the pnpm workspace live in `apps/api`. Use pnpm (pinned `pnpm@12.3.4`), not npm.
+
+## Testing quirks
+
+- Harness is Vitest 4 + `@cloudflare/vitest-plugin`, not `@cloudflare/vitest-pool-workers` (older plans under `docs/superpowers/` are stale on this).
+- Tests run inside workerd with the real D1 migrations. `vitest.config.ts` loads `migrations/` into `TEST_MIGRATIONS`; `tests/setup.ts` applies them once and deletes all rows before each test because storage resets per test file, not per test.
+- When adding a table, add it to the delete list in `tests/setup.ts`.
+- `JWT_SECRET` is fixed to `test-secret` for tests. Use `env` from `cloudflare:test`, and pass it as the third argument to `app.request(path, init, env)`.
+- Test-only bindings are declared in `tests/env.d.ts` via the `Cloudflare.Env` namespace.
+
+## Architecture
+
+- Entry: `src/index.ts` exports the Worker handler and calls `createApp()` from `src/app.ts`.
+- Routes: `/health`, `/api/v1/auth/login`, `/api/v1/records` (POST and GET `/:id`), `/api/v1/admin/audit`. Add new routes in `src/routes/` and mount them in `createApp()`.
+- Layers: `routes/` → `middleware/` → `security/` → `db/`. Keep SQL in `src/db/` and parameterized.
+- Protected route groups use `auth`; admin routes use `auth, requireRole("admin")`. `auth` populates `c.get("auth")` as `{ userId, role }`.
+- All errors are JSON `{ "error": "..." }`; preserve the existing 401/403 distinctions and generic `invalid_credentials` response. Login and record responses set `Cache-Control: no-store`.
+- Global security headers are installed in `app.ts`; body reading goes through `readJsonBody` (32 KiB limit) and schema parsing in `src/security/validation.ts`.
+- Use Web Crypto (`crypto.subtle`) in Worker code. Password hashes are `pbkdf2-sha256$<iterations>$<salt>$<hash>`; `scripts/hash-password.mjs` must stay in sync with `src/security/password.ts`.
+- JWT is HS256 with issuer/audience `devsecops-api` and a 15-minute TTL. `JWT_SECRET` is supplied as a Worker secret/local `.dev.vars` value.
+- Security events go through `audit()` (`src/security/audit.ts`) and structured `logEvent()`; logging redacts keys matching pass/secret/token/authorization/cookie/jwt. Do not bypass these when adding auth or admin behavior.
+
+## Local development and deployment
+
+- Local dev needs `apps/api/.dev.vars` containing `JWT_SECRET` (gitignored), plus applied migrations:
+  `pnpm --dir apps/api exec wrangler d1 migrations apply DB --local`.
+- Seed users with `node scripts/hash-password.mjs '<password>'` and `wrangler d1 execute`; full steps are in `docs/deployment.md` §8.
+- Login is throttled to 5 failures per 15 minutes per email or IP. A local 429 means `login_attempts` has recent failures; wait or clear the table locally.
+- Deploy with `pnpm --dir apps/api run deploy:staging` or `deploy:production`. The D1 IDs in `wrangler.jsonc` are placeholders; replace them with real IDs per environment.
+- Worker build/deploy stays in Wrangler; Terraform must not manage the same Worker resources (see `docs/deployment.md` §10).
+- `make typecheck` regenerates the checked-in `apps/api/worker-configuration.d.ts`. Do not hand-edit it; rerun typecheck after changing `wrangler.jsonc` bindings.
+
+## References
+
+- `docs/codebase.md` — current code-level map, API contract, tests, and extension recipes.
+- `docs/deployment.md` — setup, local run, secrets, deploy, troubleshooting.
+- `docs/architecture.md` — target design, not current implemented state; `docs/threat-model.md` — STRIDE/AS-* mappings.
+- `docs/superpowers/plans/` — historical implementation plans; verify details against current code/config before following.
