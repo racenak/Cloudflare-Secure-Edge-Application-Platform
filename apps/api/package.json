@@ -17,7 +17,7 @@
     "hono": "^4.7.4"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/vitest-plugin": "^1.13.0",
     "typescript": "^5.8.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.2.0"
