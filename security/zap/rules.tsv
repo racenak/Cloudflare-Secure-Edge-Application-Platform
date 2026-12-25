@@ -1,0 +1,4 @@
+# ZAP baseline rules file: plugin-id<TAB>LEVEL<TAB>description
+# Levels are IGNORE, INFO, WARN, or FAIL. Add rules only after reviewing the
+# alert against the JSON API. Warnings are non-blocking in CI via `-I`; FAIL
+# alerts still fail the deploy gate.

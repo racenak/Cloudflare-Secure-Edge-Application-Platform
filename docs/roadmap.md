@@ -16,15 +16,16 @@
 - Rule and configuration files in `security/` for Gitleaks (`AS-06`), Semgrep, Trivy (`AS-07`), and Checkov (`AS-08`), wired into `make scan`.
 - Evidence map in `security/test-cases/phase-3.md`. Checkov currently has no Cloudflare D1 policies; Trivy covers Terraform misconfiguration scanning.
 
-## Phase 4 — Terraform Infrastructure (`infrastructure/terraform`) (In progress — D1 baseline complete)
+## Phase 4 — Terraform Infrastructure (`infrastructure/terraform`) (Complete)
 - Provision dev/staging/production D1 databases with Terraform; apply `0001_init.sql` with Wrangler. (Complete)
-- Define remaining modules (`dns`, optional `security`) and a remote state backend.
+- Optional `modules/dns` and `modules/security` (zone DNS records and zone settings) gated by `cloudflare_zone_id`; R2 S3-compatible remote state backend in `backend.tf` with gitignored `backend.hcl`.
 - Keep Worker deployment in Wrangler (`docs/deployment.md` §10).
 
-## Phase 5 — CI/CD & Promotion Gates (`.github/`) (In progress — CI/security workflow added)
+## Phase 5 — CI/CD & Promotion Gates (`.github/`) (Complete)
 - `.github/workflows/devsecops.yml`: tests, Gitleaks/Semgrep/Trivy/Checkov, and Terraform format/init/validate on PRs and every branch push. (Complete)
-- Remaining: separate deploy-staging (with OWASP ZAP baseline), deploy-production approval, and Dependabot workflows.
+- Manual `deploy-staging.yml` runs tests, deploys staging, verifies health, and runs the ZAP baseline scan with `security/zap/rules.tsv`.
+- Protected-environment `deploy-production.yml` runs from `main` with approval and health verification; `dependabot.yml` covers npm, GitHub Actions, and Terraform weekly.
 
-## Phase 6 — Observability, Evidence & Stretch Goals (`monitoring/`)
-- Audit event JSON schema (`monitoring/event-schema/`) and detection queries (`monitoring/detection-rules/`).
-- Optional dashboard or zone-level edge rules after verifying Free-tier limits.
+## Phase 6 — Observability, Evidence & Stretch Goals (`monitoring/`) (Complete)
+- Audit event JSON schema (`monitoring/event-schema/`) and detection queries (`monitoring/detection-rules/`) tested in `apps/api/tests/monitoring.test.ts`.
+- Optional dashboard notes in `monitoring/dashboard/`; no paid observability or zone-level edge rules enabled pending Free-tier verification.

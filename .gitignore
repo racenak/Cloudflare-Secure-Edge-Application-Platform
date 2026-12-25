@@ -1,3 +1,7 @@
+# Never commit Terraform state/plan files or backend configuration credentials.
+backend.hcl
+*.backend.hcl
+
 # Local .terraform directories
 .terraform/
 

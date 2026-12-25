@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/racenak/Cloudflare-Secure-Edge-Application-Platform/main/monitoring/event-schema/audit-event.schema.json",
+  "title": "Audit event",
+  "description": "Security audit event stored in D1 audit_events and exposed (without detail) by GET /api/v1/admin/audit. Timestamps are Unix seconds. detail is redacted JSON text in D1 and an object in structured logs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "eventType",
+    "actorId",
+    "actorIp",
+    "targetId",
+    "outcome",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "UUID generated per event."
+    },
+    "eventType": {
+      "type": "string",
+      "enum": [
+        "login_success",
+        "login_failed",
+        "login_blocked",
+        "authz_denied"
+      ]
+    },
+    "actorId": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Authenticated user ID, or null for anonymous/unknown actors."
+    },
+    "actorIp": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Request source IP from CF-Connecting-IP, when supplied."
+    },
+    "targetId": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "description": "Affected email or path, depending on the event type."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["success", "failure", "denied"]
+    },
+    "detail": {
+      "type": ["string", "object", "null"],
+      "description": "Optional redacted context; serialized JSON text in D1, object in logs, and omitted by the admin API."
+    },
+    "createdAt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Event time in Unix seconds."
+    }
+  }
+}

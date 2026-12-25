@@ -46,19 +46,15 @@ npx wrangler whoami
 
 Use an account dedicated to the project where practical.
 
-## 4. Create D1
+## 4. D1 databases
+
+The dev/staging/production D1 databases are managed by Terraform; see §10 for
+provisioning or recreating them. Apply the checked-in migrations with Wrangler
+after the database IDs are in `apps/api/wrangler.jsonc`:
 
 ```bash
-npx wrangler d1 create devsecops-db-dev
-```
-
-Copy the returned database ID into the development Worker configuration. Do not copy an example ID from documentation.
-
-`migrations/0001_init.sql` is checked in. Apply it:
-
-```bash
-npx wrangler d1 migrations apply DB --local
-npx wrangler d1 migrations apply DB --remote
+pnpm --dir apps/api exec wrangler d1 migrations apply DB --local
+pnpm --dir apps/api exec wrangler d1 migrations apply DB --remote
 ```
 
 Use the correct environment configuration and verify the target database before running remote migrations.
@@ -148,20 +144,37 @@ Confirm:
 
 ## 9. Deploy staging
 
-Configure a separate staging Worker and separate D1 database. Then:
+Configure a separate staging Worker and separate D1 database. The deployment
+workflow deploys staging after tests, then runs the ZAP baseline scan (see §11):
 
 ```bash
-npx wrangler deploy --env staging
+# Manual local deploy equivalent:
+pnpm --dir apps/api run deploy:staging
 ```
 
 The exact environment names and bindings must match the repository's Wrangler configuration.
 
 ## 10. Configure Terraform
 
-The Terraform baseline owns the three D1 databases only. It does not create or
-deploy the Worker. These databases and `0001_init.sql` are already provisioned
-in this workspace; the commands below are for recreating or extending them.
-Set a scoped token with account `D1: Edit` and the account ID:
+Terraform owns the three D1 databases plus optional zone DNS records and zone
+security settings. It does not create or deploy the Worker. These databases and
+`0001_init.sql` are already provisioned in this workspace; the commands below
+are for recreating, extending, or continuing to manage them.
+
+State uses the Cloudflare R2 S3-compatible backend in
+`infrastructure/terraform/backend.tf`; `backend.hcl` is gitignored. Bootstrap
+the bucket once and create an R2 API token scoped to it:
+
+```bash
+pnpm --dir apps/api exec wrangler r2 bucket create devsecops-terraform-state
+cp infrastructure/terraform/backend.hcl.example infrastructure/terraform/backend.hcl
+# edit backend.hcl with the bucket and https://<account-id>.r2.cloudflarestorage.com endpoint
+export AWS_ACCESS_KEY_ID="<R2 access key id>"
+export AWS_SECRET_ACCESS_KEY="<R2 secret access key>"
+```
+
+Set a scoped Cloudflare token with account `D1: Edit` (and zone DNS/security
+edit only if using the optional modules) plus the account ID:
 
 ```bash
 export CLOUDFLARE_API_TOKEN="YOUR_SCOPED_TOKEN"
@@ -169,18 +182,19 @@ export CLOUDFLARE_ACCOUNT_ID="YOUR_ACCOUNT_ID"
 export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
 ```
 
-Initialize and validate:
+Initialize and validate (if migrating the earlier local state, use
+`-migrate-state` once):
 
 ```bash
 cd infrastructure/terraform
-terraform init
-terraform fmt -check
+terraform init -backend-config=backend.hcl
+terraform fmt -check -recursive
 terraform validate
 terraform plan
 ```
 
-Review the plan before applying. It should show three D1 databases and no
-Worker resources:
+Review the plan before applying. With no `cloudflare_zone_id` set, it should
+show only three D1 databases and no Worker resources:
 
 ```bash
 terraform apply
@@ -190,6 +204,11 @@ terraform output -json d1_databases
 Later plans may show in-place updates for `file_size`, `num_tables`, and
 `version`. Those are provider-computed D1 metadata, not schema drift; applying
 them only refreshes state. There should never be Worker resources in the plan.
+
+The optional `modules/dns` and `modules/security` stay disabled unless
+`cloudflare_zone_id` is supplied. They manage records from `dns_records` and
+zone settings from `zone_security_settings`; verify Free-tier plan availability
+before enabling them. Worker routes/custom domains remain Wrangler-owned.
 
 Copy each database ID into the matching `database_id` in
 `apps/api/wrangler.jsonc`, then apply migrations with Wrangler:
@@ -206,24 +225,47 @@ If a D1 database already exists, import it before planning:
 terraform import 'cloudflare_d1_database.this["dev"]' "$CLOUDFLARE_ACCOUNT_ID/<database-id>"
 ```
 
-State is local for now. Never commit `.terraform/`, state files, plan files
-containing sensitive values, or credentials.
+Never commit `.terraform/`, state files, plan files containing sensitive
+values, `backend.hcl`, or credentials. CI validates with
+`terraform init -backend=false`, so it needs no R2 credentials.
 
 Important ownership rule:
-- Terraform manages the D1 databases declared in Terraform.
-- Wrangler builds and deploys the Worker in the initial implementation.
+- Terraform manages the D1 databases declared in Terraform (plus optional zone
+  DNS/security settings).
+- Wrangler builds and deploys the Worker, manages secrets/routes, and applies
+  D1 migrations.
 - Do not manage the same resource with both tools.
 
 ## 11. Configure GitHub Actions
 
-Create repository secrets only for the required deployment workflows:
+Create GitHub Environments `staging` and `production`. Add environment secrets
+(not repository secrets) to each environment:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 
-Use a narrowly scoped token. Prefer separate staging and production credentials. Configure GitHub Environments and required reviewers for production where available.
+Add environment variables `STAGING_URL` and `PRODUCTION_URL` (for example
+`https://devsecops-api-staging.<subdomain>.workers.dev`). Configure required
+reviewers on the `production` environment and restrict it to the `main`
+branch. Apply Worker secrets separately with `wrangler secret put JWT_SECRET`
+for each environment.
 
-Set workflow permissions to the minimum required. Pin third-party actions to reviewed commit SHAs before treating the pipeline as a secure release process.
+Workflows:
+
+- `devsecops.yml`: tests, typecheck, scanners, and Terraform validation on PRs,
+  every branch push, and manual dispatch.
+- `deploy-staging.yml`: manual dispatch only; runs tests/typecheck, deploys
+  `--env staging`, waits for `/health`, then runs the ZAP baseline scan. Reports
+  are uploaded as the `zap-staging-baseline` artifact.
+- `deploy-production.yml`: manual dispatch from `main` only; the protected
+  `production` environment approval is required, then it runs tests/typecheck,
+  deploys `--env production`, and verifies `/health`.
+- `dependabot.yml`: weekly npm, GitHub Actions, and Terraform update PRs.
+
+There is no automatic deploy on push. Dispatch staging after the feature commit
+passes `devsecops.yml`, review the ZAP artifact, then dispatch production from
+`main` with environment approval. Pin third-party actions to reviewed commit
+SHAs before treating the pipeline as a secure release process.
 
 ## 12. Configure edge controls
 
@@ -239,17 +281,19 @@ If using only `workers.dev`, do not claim that zone-level WAF or DNS controls ar
 ## 13. Run security scans
 
 ```bash
-gitleaks detect --source . --no-git --redact
-semgrep scan --config p/default .
-trivy fs --scanners vuln,misconfig,secret .
-checkov -d infrastructure/terraform
+make scan
 ```
 
-Run ZAP baseline against staging:
+This runs Gitleaks history + working tree, Semgrep, Trivy, and Checkov with the
+configs in `security/`.
+
+Run ZAP baseline against staging (the same rules file used by CI):
 
 ```bash
-docker run --rm -t ghcr.io/zaproxy/zaproxy:stable \
-  zap-baseline.py -t https://YOUR_STAGING_URL
+docker run --rm -v "$PWD/security/zap:/zap/wrk:rw" \
+  ghcr.io/zaproxy/zaproxy:stable \
+  zap-baseline.py -t https://YOUR_STAGING_URL -c rules.tsv -I \
+  -J report_json.json -r report_html.html -w report_md.md
 ```
 
 Review and triage findings. A scan passing does not guarantee that the application is secure.
@@ -257,13 +301,17 @@ Review and triage findings. A scan passing does not guarantee that the applicati
 ## 14. Production deployment
 
 Before production:
-- Verify staging tests and DAST results.
-- Review Terraform plan.
-- Verify secrets and token scopes.
+- Verify staging tests, ZAP baseline artifact, and DAST results.
+- Review the Terraform plan (`terraform plan` with `backend.hcl`).
+- Verify secrets and token scopes; use separate staging and production values.
 - Confirm production resources are separate.
-- Require an explicit approval step.
+- Require the protected `production` environment approval step.
 - Record the deployed commit SHA.
-- Have a rollback procedure.
+- Have a rollback procedure (`wrangler rollback` or redeploy the previous
+  reviewed commit via `wrangler deploy --env production`).
+
+Dispatch `.github/workflows/deploy-production.yml` from `main`, approve in the
+`production` environment, and confirm the `/health` verification step passes.
 
 ## 15. Cost controls
 
@@ -283,6 +331,7 @@ Before production:
 | Migration fails | Target database, migration order, SQL compatibility |
 | Worker deploy denied | API token scope and account ID |
 | GitHub deployment fails | Environment secrets and workflow permissions |
+| Terraform backend init fails | `backend.hcl` bucket/endpoints, R2 API token scope, `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` |
 | Terraform wants to replace a resource | Review state, provider version, resource ownership |
 | DAST cannot reach staging | URL, access policy, TLS, and staging availability |
 | Login returns 429 immediately | `login_attempts` has 5+ recent failures for the email or IP; wait 15 minutes or clear the table locally |

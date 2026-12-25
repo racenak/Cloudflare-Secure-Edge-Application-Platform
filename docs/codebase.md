@@ -1,6 +1,6 @@
 # Codebase Guide
 
-> Current implementation reference. Last verified: 2026-12-13.
+> Current implementation reference. Last verified: 2026-12-25.
 >
 > This file describes what exists now. `docs/architecture.md` is the target
 > design and includes components that are not implemented. The Phase 2 plan
@@ -13,13 +13,18 @@
 - The only working application is `apps/api`: TypeScript + Hono on Cloudflare
   Workers, backed by D1.
 - Terraform provisioned the dev/staging/production D1 databases; `0001_init.sql`
-  is applied to all three. Terraform state is local and gitignored.
-  `.github/workflows/devsecops.yml` runs tests, scanners, and Terraform
-  validation on PRs and every branch push. `monitoring/` remains a placeholder;
-  deployment workflows are not written yet.
-- `security/` has Gitleaks, Semgrep, Trivy, and Checkov configs wired into
-  `make scan`.
-- `make test`: 15 test files, 53 tests, all passing (includes the Phase 1–3 E2E test).
+  is applied to all three. Terraform state uses the optional R2 S3-compatible
+  backend (`backend.tf` + gitignored `backend.hcl`); optional DNS/security
+  modules are gated by `cloudflare_zone_id`.
+- `.github/workflows/devsecops.yml` runs tests, scanners, and Terraform
+  validation on PRs and every branch push. `deploy-staging.yml` is a manual
+  staging deploy with ZAP baseline; `deploy-production.yml` is a manual `main`
+  deploy gated by the protected `production` environment; `dependabot.yml` is
+  configured.
+- `security/` has Gitleaks, Semgrep, Trivy, Checkov, and ZAP configs.
+- `monitoring/` has the audit event JSON Schema, tested SQL detection rules, and
+  optional dashboard notes.
+- `make test`: 16 test files, 58 tests, all passing (includes E2E and monitoring).
 - `make typecheck`: passes; it regenerates `apps/api/worker-configuration.d.ts`.
   Wrangler currently prints a non-blocking "install @types/node" warning.
 
@@ -53,15 +58,19 @@ misconfiguration scanning.
 
 AS-01–AS-10 evidence is mapped in `security/test-cases/phase-3.md`.
 
-Terraform (D1 only; credentials in root `.env` are not auto-loaded):
+Terraform (R2 remote backend; credentials in root `.env` are not auto-loaded):
 
 ```bash
 export CLOUDFLARE_API_TOKEN=...
 export TF_VAR_cloudflare_account_id="$CLOUDFLARE_ACCOUNT_ID"
-terraform -chdir=infrastructure/terraform init
+export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...
+terraform -chdir=infrastructure/terraform init -backend-config=backend.hcl
 terraform -chdir=infrastructure/terraform validate
 terraform -chdir=infrastructure/terraform plan
 ```
+
+CI uses `terraform init -backend=false` and validation only. Optional DNS and
+security modules stay disabled unless `cloudflare_zone_id` is set.
 
 Local development requires `apps/api/.dev.vars` with `JWT_SECRET` plus applied
 migrations. Full instructions are in `docs/deployment.md` §8.
@@ -258,6 +267,7 @@ Test map:
 | `tests/validation.test.ts` | login/record parsing and 32 KiB cap |
 | `tests/security.test.ts` | AS-01–AS-05, AS-09, AS-10 regressions |
 | `tests/e2e.test.ts` | full Phase 1–3 flow: health, auth, records, audit, limits |
+| `tests/monitoring.test.ts` | event-schema contract and SQL detection rules |
 
 ## 8. Extension recipes
 
@@ -305,26 +315,22 @@ Test map:
 
 ## 9. Current gaps and likely next work
 
-Roadmap order: Phase 4 Terraform (D1 baseline complete), Phase 5 CI/CD, Phase 6
-observability.
+All roadmap phases are complete. Remaining intentional gaps:
 
-Missing now:
-
-- ZAP baseline config and CI execution; Checkov has no Cloudflare D1 policies.
-- Terraform covers D1 only. DNS/WAF/Worker resources and a remote state
-  backend are still missing. The three D1 IDs are populated in
-  `apps/api/wrangler.jsonc`.
-- Deployment workflows, environments, and approval gates. PR/push CI exists
-  in `.github/workflows/devsecops.yml`.
-- Monitoring event schema, detection rules, and dashboard.
+- ZAP baseline rules are empty until staging scans are reviewed; Checkov has no
+  Cloudflare D1 policies.
+- Optional Terraform DNS/security modules require a zone ID and plan
+  verification; R2 backend and deployment workflow environments/secrets are
+  configured outside the repo.
 - User registration, record list/update/delete, token revocation/logout, and
   audit pagination/retention.
 - CORS (only add it if a browser client is actually needed).
 - Lint/format tooling.
 
 `docs/architecture.md` mentions KV, R2, WAF, and CI/CD; those are target-design
-items, not current behavior. Keep deployment ownership in mind: Wrangler
-deploys the Worker; Terraform must not manage the same Worker resources.
+items, not current behavior (R2 is used only for Terraform state when
+configured). Keep deployment ownership in mind: Wrangler deploys the Worker;
+Terraform must not manage the same Worker resources.
 
 ## 10. Sources of truth
 
