@@ -20,6 +20,6 @@
     "@cloudflare/vitest-plugin": "^1.11.3",
     "typescript": "^5.8.2",
     "vitest": "^4.1.12",
-    "wrangler": "^4.2.0"
+    "wrangler": "^4.176.0"
   }
 }
